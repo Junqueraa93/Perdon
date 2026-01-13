@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>¿Me perdonas?</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top, #ffe6f0, #e6f0ff);
+    }
+
+    .card{
+      width:min(520px, 92vw);
+      background: rgba(255,255,255,.9);
+      border-radius:20px;
+      padding:24px;
+      text-align:center;
+      box-shadow: 0 20px 60px rgba(0,0,0,.15);
+      overflow:hidden; /* extra seguridad */
+    }
+
+    h1{
+      margin: 12px 0 6px;
+      font-size: clamp(26px, 4vw, 36px);
+    }
+
+    p{ margin: 0 0 18px; opacity:.8; }
+
+    .imgWrap{
+      width:180px;
+      height:180px;
+      margin: 0 auto 8px;
+      border-radius:18px;
+      overflow:hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,.12);
+    }
+    .imgWrap img{ width:100%; height:100%; object-fit:cover; }
+
+    /* ZONA DONDE SE MUEVE EL BOTÓN NO (NO PUEDE SALIR DE AQUÍ) */
+    .btnArea{
+      position: relative;
+      height:120px;
+      margin-top: 10px;
+      overflow: hidden; /* aquí se queda dentro SIEMPRE */
+      border-radius: 16px;
+    }
+
+    /* Botón Sí fijo, centrado */
+    #yesBtn{
+      position: relative;
+      top: 50%;
+      transform: translate(-40px, -50%);
+      border:0;
+      padding: 15px 22px;
+      border-radius: 999px;
+      font-size:16px;
+      cursor:pointer;
+      background:#22c55e;
+      color:#fff;
+      box-shadow:0 8px 20px rgba(34,197,94,.35);
+      user-select:none;
+    }
+
+    /* Botón No flotante dentro de la zona */
+    #noBtn{
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%); /* inicial centrado (luego lo movemos por coordenadas) */
+      border:0;
+      padding: 15px 22px;
+      border-radius: 999px;
+      font-size:16px;
+      cursor:pointer;
+      background:#ef4444;
+      color:#fff;
+      box-shadow:0 8px 20px rgba(239,68,68,.35);
+      user-select:none;
+      touch-action: manipulation;
+    }
+
+    .final{
+      display:none;
+      margin-top:20px;
+      animation: pop .25s ease;
+    }
+    .final img{
+      width:220px;
+      height:220px;
+      border-radius:18px;
+      object-fit:cover;
+      box-shadow: 0 10px 30px rgba(0,0,0,.12);
+    }
+    @keyframes pop{
+      from { opacity:0; transform: scale(.95); }
+      to { opacity:1; transform: scale(1); }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <div class="imgWrap" id="startImg">
+      <img src="https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExdmtrcG1pYmNrbXIxM3czN3hiMzRwczZuNzJhdmJlcmF3bmUyOW11ciZlcD12MV9naWZzX3NlYXJjaCZjdD1n/fhLgA6nJec3Cw/giphy.gif" alt="Gatito">
+    </div>
+
+    <h1 id="title">¿Quieres pedir cena?</h1>
+    <p id="subtitle">Solo necesito un “sí” 🥺</p>
+
+    <div class="btnArea" id="btnArea">
+      <button id="yesBtn">Sí</button>
+      <button id="noBtn">No</button>
+    </div>
+
+    <div class="final" id="final">
+      <img src="https://media.giphy.com/media/v1.Y2lkPWVjZjA1ZTQ3dmk4YnNzMmhqbjQ0cjlzMXJiZHByMXYyaXN4dXBjZ3dlb3Bxank4aSZlcD12MV9naWZzX3NlYXJjaCZjdD1n/UmnWEKDFoPmcZHmwFl/giphy.gif" alt="Gato bailando">
+      <h2>Ahora invitame a cenar para celebrarlo</h2>
+    </div>
+  </div>
+
+  <script>
+    const btnArea = document.getElementById("btnArea");
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn  = document.getElementById("noBtn");
+
+    const final = document.getElementById("final");
+    const startImg = document.getElementById("startImg");
+    const title = document.getElementById("title");
+    const subtitle = document.getElementById("subtitle");
+
+    const padding = 10;   // margen respecto a los bordes de btnArea
+    const safeGap = 14;   // distancia extra para no pisar el Sí
+    let cornerIndex = 0;  // 0..3
+
+    function rectsOverlap(a, b){
+      return !(
+        a.right <= b.left ||
+        a.left >= b.right ||
+        a.bottom <= b.top ||
+        a.top >= b.bottom
+      );
+    }
+
+    function placeNoAt(x, y){
+      // colocamos por coordenadas dentro de btnArea
+      noBtn.style.left = x + "px";
+      noBtn.style.top  = y + "px";
+      noBtn.style.transform = "translate(0px, 0px)"; // ya no necesitamos -50%
+    }
+
+    function getCorners(areaRect, noRect){
+      const minX = padding;
+      const minY = padding;
+
+      const maxX = Math.max(padding, areaRect.width  - noRect.width  - padding);
+      const maxY = Math.max(padding, areaRect.height - noRect.height - padding);
+
+      // 4 esquinas del “cuadrado” dentro de la zona
+      return [
+        { x: minX, y: minY }, // arriba-izq
+        { x: maxX, y: minY }, // arriba-der
+        { x: maxX, y: maxY }, // abajo-der
+        { x: minX, y: maxY }, // abajo-izq
+      ];
+    }
+
+    function moveNoSquare(){
+      const areaRect = btnArea.getBoundingClientRect();
+
+      // Medimos tamaño real del NO
+      // (quitamos transform de centrado inicial si aún está)
+      noBtn.style.transform = "translate(0px, 0px)";
+      const noRect0 = noBtn.getBoundingClientRect();
+
+      const corners = getCorners(areaRect, noRect0);
+
+      // Rect del Sí (en pantalla), con margen de seguridad
+      const yesRect = yesBtn.getBoundingClientRect();
+      const yesSafe = {
+        left: yesRect.left - safeGap,
+        right: yesRect.right + safeGap,
+        top: yesRect.top - safeGap,
+        bottom: yesRect.bottom + safeGap
+      };
+
+      // probamos hasta 4 esquinas buscando una que no colisione
+      for (let tries = 0; tries < 4; tries++){
+        const c = corners[cornerIndex % 4];
+        cornerIndex = (cornerIndex + 1) % 4;
+
+        // Pasamos a coordenadas absolutas (pantalla) para testear colisión
+        const cand = {
+          left: areaRect.left + c.x,
+          right: areaRect.left + c.x + noRect0.width,
+          top: areaRect.top + c.y,
+          bottom: areaRect.top + c.y + noRect0.height
+        };
+
+        if (!rectsOverlap(cand, yesSafe)){
+          placeNoAt(c.x, c.y);
+          return;
+        }
+      }
+
+      // Si por lo que sea todas colisionan (pantalla muy estrecha),
+      // lo colocamos arriba-der como fallback.
+      placeNoAt(corners[1].x, corners[1].y);
+    }
+
+    // Inicial: coloca NO “alineado” a la derecha del Sí
+    window.addEventListener("load", () => {
+        const area = btnArea.getBoundingClientRect();
+    const yes = yesBtn.getBoundingClientRect();
+    const no  = noBtn.getBoundingClientRect();
+
+    // Posición X: justo a la derecha del botón Sí
+    const x = (yes.right - area.left) + 12; // 12px de separación
+
+    // Posición Y: centrado verticalmente respecto al Sí
+    const y = (yes.top - area.top) + (yes.height - no.height) / 2;
+
+    placeNoAt(x, y);
+    });
+
+    // WEB: huye al pasar el ratón
+    noBtn.addEventListener("mouseenter", moveNoSquare);
+
+    // MÓVIL: huye al tocar
+    noBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      moveNoSquare();
+    }, { passive: false });
+
+    // por si alguien hace click
+    noBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      moveNoSquare();
+    });
+
+    // Botón Sí
+    yesBtn.addEventListener("click", () => {
+      startImg.style.display = "none";
+      btnArea.style.display = "none";
+      subtitle.textContent = "";
+      title.textContent = "¡SABÍA QUE ME PERDONARIAS! 😻";
+      final.style.display = "block";
+    });
+
+    // Reajuste al cambiar tamaño
+    window.addEventListener("resize", () => {
+      cornerIndex = 0;
+      // recoloca NO al centro vertical en el lado derecho
+      const area = btnArea.getBoundingClientRect();
+      const nr = noBtn.getBoundingClientRect();
+      placeNoAt(Math.max(padding, area.width - nr.width - padding), Math.round((area.height - nr.height)/2));
+    });
+  </script>
+</body>
+</html>
